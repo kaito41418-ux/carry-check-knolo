@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carry Check · Order effects in agent evaluations</title>
+<meta name="description" content="A local order audit for model comparisons and repeated-measures studies. See what simple rotation misses and find the fewest new sessions to balance your design.">
+<style>
+*{box-sizing:border-box}
+body{--ink:#182f36;--green:#086551;--line:#cdd7cf;--orange:#ac4326;background:#f5f4ef;color:var(--ink);margin:0;font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1140px;margin:auto;padding:0 4vw}
+header{background:#12373b;color:white}header>div{display:flex;align-items:center;justify-content:space-between;height:62px}
+b.brand{font-size:20px;letter-spacing:-.6px}b.brand:before{content:"↱";color:#a8edc9;margin-right:10px;font-size:24px}
+a{color:var(--green);text-underline-offset:4px}header a{color:#a8edc9;font:13px monospace}
+h1{font:clamp(35px,5.5vw,65px)/1.05 Georgia,serif;letter-spacing:-.045em;margin:8px 0 14px}
+h2{font-size:19px;margin:0 0 6px;letter-spacing:-.45px}
+p{margin:0 0 13px}small,.note{font-size:14px;color:#516467}.intro{padding:34px 0 15px}.intro p{max-width:720px}
+.kicker, label,th,code,button,textarea,input,summary{font:600 13px/1.5 ui-monospace,Consolas,monospace}
+.kicker,label{color:var(--green);letter-spacing:.09em;text-transform:uppercase}
+section,.box{background:#fffefa;border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.layout{display:grid;grid-template-columns:minmax(235px,31fr) minmax(0,69fr);gap:18px;align-items:start}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+aside{display:grid;gap:15px;min-width:0}
+label{display:block;margin:15px 0 6px}
+textarea,input{display:block;width:100%;background:#f6f6f0;color:var(--ink);border:1px solid #a6b8af;border-radius:7px;padding:10px;font-size:16px;letter-spacing:.07em}
+textarea{resize:vertical;min-height:105px}
+button{background:transparent;color:var(--green);cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:8px 12px;min-height:38px}
+button:hover{background:#def1e6}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#0e4c40}
+:focus-visible{outline:3px solid #516bc2;outline-offset:2px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 0}
+.band{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:0 0 12px}
+.band h2{margin:0}
+.tag{display:block;width:max-content;padding:3px 9px;border-radius:6px;margin:7px 0 12px;font-size:13px;font-weight:600}
+.ok{background:#d2eee1;color:#145343}.hot{background:#ffcfac;color:#782e0e}.low{background:#f3e8db;color:#633725}
+.scroll{overflow:auto;margin-bottom:8px}
+table{border-spacing:4px;width:100%;table-layout:fixed}
+td,th{text-align:center;min-width:33px;overflow-wrap:anywhere}
+td{height:39px;background:#efeee9;color:#718080;border-radius:5px;font:600 17px monospace}
+th{color:#435857}
+tr:first-child th{height:22px}
+.trace{padding:10px 12px;border-left:3px solid #ca7842;background:#fcf3e9;color:#6e402e;font-size:14px}
+code{font-weight:400;overflow-wrap:anywhere}
+.rule{border-top:1px solid var(--line);margin:12px 0 0;padding-top:12px}
+summary{cursor:pointer;color:var(--green)}
+details p{margin:9px 0}
+#ledger{margin-top:18px;margin-bottom:30px}
+.rows{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.rows code{padding:5px 9px;background:#eaf1ed;border-radius:6px;font-size:15px}
+#failure{color:#98350e;margin-top:12px}#failure:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:900px){.pair{grid-template-columns:1fr}.layout{grid-template-columns: minmax(210px,38fr) minmax(0,62fr)}}
+@media(max-width:620px){.layout{grid-template-columns:1fr}.intro{padding-top:23px}section{padding:16px}.pair{gap:12px}header>div{height:52px}.kicker,label{font-size:12px}h1{font-size:40px}}
+</style>
+</head>
+<body>
+<header><div><b class="brand">Carry Check</b><a href="#ledger">4 Knolo receipts ↓</a></div></header>
+<main>
+<div class="intro"><div class="kicker">Experimental design &nbsp; / &nbsp; 01</div>
+<h1>Who always follows whom?</h1>
+<p>Four judges see the same four answers in rotating order. Every answer gets a turn in first place. But can a judge ever see B immediately before A? Try the rotation below.</p></div>
+<div class="layout">
+<section>
+<h2>Session order</h2>
+<div class="actions"><button id="cycle">Rotation</button><button id="drop">One missing</button><button id="new">Fresh plan</button></div>
+<label for="cond">Condition codes</label>
+<input id="cond" value="A B C D" spellcheck="false" autocomplete="off">
+<label for="rows">Locked rows</label>
+<textarea rows="5" id="rows" spellcheck="false">A B C D
+B C D A
+C D A B
+D A B C</textarea>
+<small>One session per line. Use each code once. Leave rows empty for a new design.</small>
+<div class="actions"><button id="run" class="primary">Check order →</button><button id="save">Save JSON</button></div>
+<div role="alert" id="failure"></div>
+<p class="note rule">Runs locally. Use anonymous codes only. No sessions are sent to a server.</p>
+</section>
+<aside id="readout">
+<div><div class="band"><h2 id="headline" aria-live="polite"></h2><small id="target"></small></div>
+<div class="pair">
+<section><h2>Position</h2><small>Condition × slot</small><div id="pos"></div></section>
+<section><h2>Carryover</h2><small>Previous ↓ &nbsp; Next →</small><div id="next"></div></section>
+</div></div>
+<section><h2 id="offer"></h2>
+<p id="proof"></p><div id="notice" class="trace"></div>
+<div id="add" class="rows"></div>
+<div class="actions"><button class="primary" id="preview">Preview with new rows</button><button id="csv">Save proposed rows</button></div>
+</section>
+</aside>
+</div>
+<section id="ledger"><h2>Inspect the rules</h2>
+<p class="note">The browser counts locally. These saved Knolo citations document which rule a query retrieved. They cannot establish an experimental effect. Run the independent verifier in the <a href="https://github.com/kaito41418-ux/carry-check-knolo">source repository</a>.</p>
+<div id="cards"></div></section>
+</main>
+<script type="module">
+const fixture={"conditions":["A","B","C","D"],"rows":[["A","B","C","D"],["B","C","D","A"],["C","D","A","B"],["D","A","B","C"]]};
+const evidence=[{"key":"period","card":"# PERIOD01 • Position balance\n\nFor a complete within-session comparison, each row must be a permutation of all named conditions. Reject incomplete rows, repeated labels and unknown labels. Count condition by slot across sessions. If there are R sessions and n conditions, each cell must equal R/n. A fractional target already rules out exact balance at this sample size.\n\nFor model evaluations, a row might be the order in which one judge reads the same four candidate answers. Even when every answer is equally often first, another answer can systematically precede it. Report slot counts and transitions separately. Do not treat the row boundaries as observations.\n","verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_a317a96d93d2438f9026395a","byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-1698dc4c6ec445d620a5aa5dceb6071a71963c5ae3fcca941954b522abafe190","pack":{"byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2"}}},{"key":"neighbor","card":"# NEIGHBOR02 • Directed adjacent carryover\n\nCount immediate predecessor to successor pairs within each row. A followed by B differs from B followed by A. Never join the end of one row to the next. Each complete row adds n−1 transitions. For R rows there are R(n−1) observations across n(n−1) directed cells, hence the target is R/n for each off-diagonal cell.\n\nWith ABCD, BCDA, CDAB, DABC all four positions are balanced. Only four of twelve possible directions appear. In particular A leads into B three times, B leads into A zero times. This only describes the order schedule. Neither equal counts nor a verified receipt establishes that a biological or behavioral effect exists.\n","verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_cfeb07ad389f4b96ab01ed21","byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-49c8a65bfabe97f1c7a4d04d9f5d79acb6474af90298bd2207fcce8e2a43ccac","pack":{"byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2"}}},{"key":"plan","card":"# PLAN03 • Mirror schedule construction\n\nUse this when no rows are locked. Number the n labels from 0 through n−1. Weave the first row as 0, 1, n−1, 2, n−2, … until every label appears. Add each offset 0 through n−1 modulo n to get a block. For odd n also include every reversed row. The forward differences are alternating signed integers modulo n. For even n they hit each nonzero residue once. For odd n the reverse block supplies the missing directions and all nonzero residues occur twice.\n\nPair counts apply only to immediate neighbors, not two-step effects. Randomly allocate the fixed rows to independent sessions within each stratum before data collection. Assignment order and dropout require separate checks. This construction is deterministic and does not randomize people.\n","verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_6c21d14198d944c2bc26cf44","byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-59995530839a8c16471551e015b532f36a6308791b673af4751346a587c95fec","pack":{"byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2"}}},{"key":"repair","card":"# REPAIR04 • Locked rows and completion\n\nNever silently reorder completed sessions. Fix their position and directed pair counts. In the final design every required cell has the same integer count k. Since an appended row can only add counts, the largest current cell is a lower bound for k. The final number of rows is n times k.\n\nTo test a target, subtract current counts from k. Every possible appended permutation covers one cell per position and its n−1 directed neighbors. Cover each remaining deficit exactly, allowing repeated rows. Prune a choice that would overfill any cell. Choose a required cell and branch over all still feasible rows covering it. A minimum is certified only after all lower targets are ruled out or the solution hits the counting bound. A search budget is not an impossibility proof. Never fabricate outcomes for suggested rows.\n","verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_330a98c308cb44039588dd83","byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-ebb4802d172678ca30798e023edd921ae284eb1230d3b2e170f574efd75c0404","pack":{"byteSha256":"ea7726557dfedba84eaa69591d91e33219bb560374c8e137241e8b322df6c7ee","stateRoot":"sha256-e3682dab16ae8a46bb4b8d0ef3148728d9c1e4a60453a4729f6f99247b54e5b2"}}}];
+// A session is a full permutation. There is no wraparound, even for periodic labels.
+function validate(conditions, rows) {
+  if (!Array.isArray(conditions) || conditions.length < 2 || conditions.length > 12 ||
+      conditions.some(s => typeof s !== 'string' || !/^[A-Za-z0-9_-]{1,24}$/.test(s)) ||
+      new Set(conditions).size !== conditions.length) {
+    throw new Error('Use 2–12 distinct codes of 1–24 letters, digits, underscores or hyphens.');
+  }
+  if (!Array.isArray(rows) || rows.length > 1200) throw new Error('Expected up to 1200 session rows.');
+  const codes = new Set(conditions);
+  rows.forEach((r, i) => {
+    if (!Array.isArray(r) || r.length !== codes.size || new Set(r).size !== codes.size ||
+        r.some(x => !codes.has(x))) throw new Error('Row ' + (i+1) + ' must contain each condition exactly once.');
+  });
+}
+
+function plan(conditions) {
+  validate(conditions, []);
+  const n = conditions.length;
+  const block = conditions.map((_, i) => conditions.map((_, j) =>
+    conditions[(i + (j % 2 ? (j+1)/2 : n-j/2)) % n]));
+  return n % 2 ? block.concat(block.map(r => r.slice().reverse())) : block;
+}
+
+function audit({conditions, rows}) {
+  validate(conditions, rows);
+  const n = conditions.length, target = rows.length / n;
+  const zero = () => conditions.map(() => Array(n).fill(0));
+  const slots = zero(), pairs = zero();
+  const ix = new Map(conditions.map((s,i) => [s,i]));
+  for (const r of rows) {
+    for (const [j,x] of r.entries()) {
+      slots[ix.get(x)][j]++;
+      if (j) pairs[ix.get(r[j-1])][ix.get(x)]++;
+    }
+  }
+  const balanced = matrix => rows.length > 0 && matrix.every((row,i) =>
+    row.every((v,j) => (matrix === pairs && i === j) || v === target));
+  const missing = [];
+  pairs.forEach((row,i) => row.forEach((v,j) => {
+    if (i !== j && v === 0) missing.push([conditions[i],conditions[j]]);
+  }));
+  const floor = Math.max(1,...slots.flat(),...pairs.flat());
+  return {sessions:rows.length, target, slots, pairs, missing, positionsBalanced:balanced(slots),
+    neighborsBalanced:balanced(pairs), lowerBoundExtra:n*floor - rows.length};
+}
+
+function* permutations(xs) {
+  if (!xs.length) { yield []; return; }
+  for (const x of xs) {
+    for (const rest of permutations(xs.filter(y => y !== x))) yield [x,...rest];
+  }
+}
+
+// Exact multicover. Cache only exhausted residuals. A cap always gives "unresolved".
+function complete(input, maxNodes = 12000) {
+  const {conditions, rows} = input;
+  const before = audit(input), n = conditions.length, lower = before.lowerBoundExtra;
+  if (!Number.isSafeInteger(maxNodes) || maxNodes < 0) throw new Error('Invalid search budget.');
+  if (!rows.length) return {status:'plan',added:plan(conditions)};
+  if (before.positionsBalanced && before.neighborsBalanced) return {status:'balanced',added:[]};
+  if (n > 5 || rows.length > 60) return {status:'audit-only',lower};
+  const offset = n*n;
+  const candidates = [...permutations(conditions.map((_,i)=>i))].map(r => ({
+    row:r.map(i=>conditions[i]),
+    covers:[...r.map((x,j)=>x*n+j), ...r.slice(1).map((x,j)=>offset+r[j]*n+x)]
+  }));
+  const options = Array.from({length:offset*2},()=>[]);
+  for (const c of candidates) for (const i of c.covers) options[i].push(c);
+  let nodes = 0;
+  const chosen = [], failed = new Set();
+  function solve(d) {
+    if (nodes >= maxNodes) return null;
+    nodes++;
+    const key = d.join(',');
+    if (failed.has(key)) return false;
+    let branch;
+    for (let i=0; i<d.length; i++) {
+      if (!d[i]) continue;
+      const legal = options[i].filter(c => c.covers.every(j=>d[j]>0));
+      if (!legal.length) return false;
+      if (!branch || legal.length < branch.length) branch = legal;
+    }
+    if (!branch) return true;
+    for (const c of branch) {
+      for (const i of c.covers) d[i]--;
+      chosen.push(c.row);
+      const ok = solve(d);
+      if (ok === true) return true;
+      chosen.pop();
+      for (const i of c.covers) d[i]++;
+      if (ok === null) return null;
+    }
+    failed.add(key);
+    return false;
+  }
+  // With three codes, repeating the six permutations maxMultiplicity times
+  // always suffices. Every row occurs at most (rows.length+lower)/3 times.
+  const limit = n === 3 ? rows.length + 2*lower : lower + 2*n;
+  for (let extra=lower; extra <= limit; extra+=n) {
+    const k = (rows.length + extra)/n;
+    const d = before.slots.flat().map(x=>k-x).concat(
+      before.pairs.flat().map((x,i)=> i%n===Math.floor(i/n) ? 0 : k-x));
+    const ok = solve(d);
+    if (ok === null) return {status:'unresolved',nodes,lower:extra};
+    if (ok) {
+      const after = audit({conditions,rows:[...rows,...chosen]});
+      if (!after.positionsBalanced || !after.neighborsBalanced || chosen.length!==extra)
+        throw new Error('Completion invariant failed');
+      return {status:'minimum',added:chosen,lower,nodes};
+    }
+  }
+  return {status:'unresolved',nodes,lower:limit+n};
+}
+
+const $ = id=>document.getElementById(id);
+function el(tag,text,cls) {
+  const v=document.createElement(tag);
+  v.textContent=text;
+  if(cls) v.className=cls;
+  return v;
+}
+let schedule, proposal, showing=false;
+function table(id, values, codes, ok, label, target, isPair) {
+  const root=$(id), wrap=el('div','','scroll'), t=el('table','');
+  root.replaceChildren(el('span',label,'tag '+(ok?'ok':'low')));
+  t.setAttribute('aria-label',isPair?'Directed neighbor counts':'Presentation position counts');
+  t.style.minWidth=(codes.length+1)*39+'px';
+  const header=t.insertRow();
+  header.append(el('th',''));
+  for (const [i,x] of codes.entries()) header.append(el('th',isPair?x:i+1));
+  for(const [i,row] of values.entries()){
+    const r=t.insertRow(); r.append(el('th',codes[i]));
+    for(const [j,count] of row.entries()){
+      const omit=isPair && j===i;
+      const cell=el('td',omit?'·':count,omit?'':count===target?'ok':count>target?'hot':'low');
+      r.append(cell);
+    }
+  }
+  wrap.append(t); root.append(wrap);
+  root.append(el('small',isPair?'No row boundaries counted.':'Every slot has its own column.'));
+}
+function update(){
+  const {rows,conditions:c}=schedule;
+  const all=showing?rows.concat(proposal.added):rows;
+  const stats=audit({conditions:c,rows:all});
+  const n=c.length;
+  $('headline').textContent=all.length+' sessions'+(showing?' · preview':' · locked');
+  $('target').textContent='Target per cell '+Number(stats.target.toFixed(3));
+  table('pos',stats.slots,c,stats.positionsBalanced,!all.length?'Empty':stats.positionsBalanced?'Balanced':'Uneven',stats.target,false);
+  table('next',stats.pairs,c,stats.neighborsBalanced,!all.length?'Empty':stats.neighborsBalanced?'Balanced':stats.missing.length+' of '+n*(n-1)+' pairs missing',stats.target,true);
+  const more=proposal.added||[], status=proposal.status;
+  const names={minimum:more.length+' more sessions needed',plan:'A fresh block of '+more.length,balanced:'Both checks pass','audit-only':'Counts only',unresolved:'Search stopped without a certificate'};
+  const notes={minimum:'The counting bound is '+proposal.lower+'. Exact search tested targets in increasing order and found the first feasible total at '+(rows.length+more.length)+' sessions.',
+    plan:'This is one balanced design. Randomize the assignment of rows to sessions independently.',
+    balanced:'No extra rows are needed for these two checks. Higher-order effects are outside this audit.',
+    'audit-only':'Exact repair is available for at most 5 conditions and 60 locked sessions. At least '+proposal.lower+' more sessions would be needed.',
+    unresolved:'At least '+proposal.lower+' additional sessions are needed. A bounded search could not decide the minimum.'};
+  $('offer').textContent=names[status];
+  $('proof').textContent=notes[status];
+  const first=stats.missing[0];
+  $('notice').textContent=first&&all.length ? first.join(' → ')+' never occurs. Maximum observed pair count is '+Math.max(...stats.pairs.flat())+'.' :
+    !all.length ? 'Preview the proposed order before collecting data.' :
+    stats.neighborsBalanced?'All '+n*(n-1)+' directions occur '+stats.target+' times each.':'All directions occur, with different counts.';
+  $('add').replaceChildren(...more.map(r=>el('code',r.join(' '))));
+  $('csv').hidden=$('preview').hidden=!more.length;
+  $('preview').textContent=showing?'Return to locked rows':'Preview with new rows';
+}
+function parse(){
+  showing=false;
+  try {
+    const split=s=>s.trim().split(/\s+/);
+    const x={conditions:split($('cond').value),rows:$('rows').value.split(/\r?\n/).filter(r=>r.trim()).map(split)};
+    proposal=complete(x);schedule=x;
+    $('failure').textContent=''; $('readout').hidden=false; $('save').disabled=false; update();
+  } catch(e) {
+    $('failure').textContent=e.message; $('readout').hidden=true; $('save').disabled=true;
+  }
+}
+function preset(c,rows){
+  $('cond').value=c.join(' ');$('rows').value=rows.map(r=>r.join(' ')).join('\n');parse();
+}
+function save(name,data,type) {
+  const a=el('a',''); a.href=URL.createObjectURL(new Blob([data],{type}));
+  a.download=name; a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('save').onclick=()=>save('locked.json',JSON.stringify(schedule,null,2)+'\n','application/json');
+$('csv').onclick=()=>save('proposed.csv',proposal.added.map(r=>r.map(s=>s.startsWith('-')?"'"+s:s).join(',')).join('\r\n')+'\r\n','text/csv');
+$('cycle').onclick=()=>preset(fixture.conditions,fixture.rows);
+$('drop').onclick=()=>preset(fixture.conditions,plan(fixture.conditions).slice(0,-1));
+$('new').onclick=()=>preset(['A','B','C','D','E'],[]);
+$('preview').onclick=()=>{showing=!showing;update();};
+$('run').onclick=parse;
+for(const id of ['rows','cond']) $(id).oninput=()=>{$('readout').hidden=true;$('save').disabled=true;$('failure').textContent='Run Check order to refresh.';};
+for (const {card,cite,verify,key} of evidence) {
+  const group=el('details','','rule'), [title,...body]=card.trim().split('\n');
+  group.append(el('summary',title.slice(2)));
+  for(const p of body.join('\n').split('\n\n')) group.append(el('p',p));
+  group.append(el('code',verify.receiptId+' · '+cite.bundleSha256));
+  const a=el('a','Inspect verification output ↗');a.href='pack/'+key+'.output.json';
+  group.append(el('br',''),a);$('cards').append(group);
+}
+parse();
+
+</script>
+</body>
+</html>

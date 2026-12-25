@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carry Check · Order effects in agent evaluations</title>
+<meta name="description" content="A local order audit for model comparisons and repeated-measures studies. See what simple rotation misses and find the fewest new sessions to balance your design.">
+<style>
+*{box-sizing:border-box}
+body{--ink:#182f36;--green:#086551;--line:#cdd7cf;--orange:#ac4326;background:#f5f4ef;color:var(--ink);margin:0;font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1140px;margin:auto;padding:0 4vw}
+header{background:#12373b;color:white}header>div{display:flex;align-items:center;justify-content:space-between;height:62px}
+b.brand{font-size:20px;letter-spacing:-.6px}b.brand:before{content:"↱";color:#a8edc9;margin-right:10px;font-size:24px}
+a{color:var(--green);text-underline-offset:4px}header a{color:#a8edc9;font:13px monospace}
+h1{font:clamp(35px,5.5vw,65px)/1.05 Georgia,serif;letter-spacing:-.045em;margin:8px 0 14px}
+h2{font-size:19px;margin:0 0 6px;letter-spacing:-.45px}
+p{margin:0 0 13px}small,.note{font-size:14px;color:#516467}.intro{padding:34px 0 15px}.intro p{max-width:720px}
+.kicker, label,th,code,button,textarea,input,summary{font:600 13px/1.5 ui-monospace,Consolas,monospace}
+.kicker,label{color:var(--green);letter-spacing:.09em;text-transform:uppercase}
+section,.box{background:#fffefa;border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.layout{display:grid;grid-template-columns:minmax(235px,31fr) minmax(0,69fr);gap:18px;align-items:start}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+aside{display:grid;gap:15px;min-width:0}
+label{display:block;margin:15px 0 6px}
+textarea,input{display:block;width:100%;background:#f6f6f0;color:var(--ink);border:1px solid #a6b8af;border-radius:7px;padding:10px;font-size:16px;letter-spacing:.07em}
+textarea{resize:vertical;min-height:105px}
+button{background:transparent;color:var(--green);cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:8px 12px;min-height:38px}
+button:hover{background:#def1e6}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#0e4c40}
+:focus-visible{outline:3px solid #516bc2;outline-offset:2px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 0}
+.band{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:0 0 12px}
+.band h2{margin:0}
+.tag{display:block;width:max-content;padding:3px 9px;border-radius:6px;margin:7px 0 12px;font-size:13px;font-weight:600}
+.ok{background:#d2eee1;color:#145343}.hot{background:#ffcfac;color:#782e0e}.low{background:#f3e8db;color:#633725}
+.scroll{overflow:auto;margin-bottom:8px}
+table{border-spacing:4px;width:100%;table-layout:fixed}
+td,th{text-align:center;min-width:33px;overflow-wrap:anywhere}
+td{height:39px;background:#efeee9;color:#718080;border-radius:5px;font:600 17px monospace}
+th{color:#435857}
+tr:first-child th{height:22px}
+.trace{padding:10px 12px;border-left:3px solid #ca7842;background:#fcf3e9;color:#6e402e;font-size:14px}
+code{font-weight:400;overflow-wrap:anywhere}
+.rule{border-top:1px solid var(--line);margin:12px 0 0;padding-top:12px}
+summary{cursor:pointer;color:var(--green)}
+details p{margin:9px 0}
+#ledger{margin-top:18px;margin-bottom:30px}
+.rows{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.rows code{padding:5px 9px;background:#eaf1ed;border-radius:6px;font-size:15px}
+#failure{color:#98350e;margin-top:12px}#failure:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:900px){.pair{grid-template-columns:1fr}.layout{grid-template-columns: minmax(210px,38fr) minmax(0,62fr)}}
+@media(max-width:620px){.layout{grid-template-columns:1fr}.intro{padding-top:23px}section{padding:16px}.pair{gap:12px}header>div{height:52px}.kicker,label{font-size:12px}h1{font-size:40px}}
+</style>
+</head>
+<body>
+<header><div><b class="brand">Carry Check</b><a href="#ledger">4 Knolo receipts ↓</a></div></header>
+<main>
+<div class="intro"><div class="kicker">Experimental design &nbsp; / &nbsp; 01</div>
+<h1>Who always follows whom?</h1>
+<p>Four judges see the same four answers in rotating order. Every answer gets a turn in first place. But can a judge ever see B immediately before A? Try the rotation below.</p></div>
+<div class="layout">
+<section>
+<h2>Session order</h2>
+<div class="actions"><button id="cycle">Rotation</button><button id="drop">One missing</button><button id="new">Fresh plan</button></div>
+<label for="cond">Condition codes</label>
+<input id="cond" value="A B C D" spellcheck="false" autocomplete="off">
+<label for="rows">Locked rows</label>
+<textarea rows="5" id="rows" spellcheck="false">A B C D
+B C D A
+C D A B
+D A B C</textarea>
+<small>One session per line. Use each code once. Leave rows empty for a new design.</small>
+<div class="actions"><button id="run" class="primary">Check order →</button><button id="save">Save JSON</button></div>
+<div role="alert" id="failure"></div>
+<p class="note rule">Runs locally. Use anonymous codes only. No sessions are sent to a server.</p>
+</section>
+<aside id="readout">
+<div><div class="band"><h2 id="headline" aria-live="polite"></h2><small id="target"></small></div>
+<div class="pair">
+<section><h2>Position</h2><small>Condition × slot</small><div id="pos"></div></section>
+<section><h2>Carryover</h2><small>Previous ↓ &nbsp; Next →</small><div id="next"></div></section>
+</div></div>
+<section><h2 id="offer"></h2>
+<p id="proof"></p><div id="notice" class="trace"></div>
+<div id="add" class="rows"></div>
+<div class="actions"><button class="primary" id="preview">Preview with new rows</button><button id="csv">Save proposed rows</button></div>
+</section>
+</aside>
+</div>
+<section id="ledger"><h2>Inspect the rules</h2>
+<p class="note">The browser counts locally. These saved Knolo citations document which rule a query retrieved. They cannot establish an experimental effect. Run the independent verifier in the <a href="https://github.com/kaito41418-ux/carry-check-knolo">source repository</a>.</p>
+<div id="cards"></div></section>
+</main>
+<script type="module">
+/*INSERT*/
+</script>
+</body>
+</html>
