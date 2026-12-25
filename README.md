@@ -27,7 +27,7 @@ Use Node 22 or newer. Tested with Node 24. The first two commands run without de
 node --test test.mjs
 node render.mjs --check
 npm ci --ignore-scripts --no-audit --no-fund
-node lab.mjs
+node --test report.test.mjs
 node lab.mjs --explain example.json
 ```
 

@@ -98,15 +98,15 @@ async function main() {
   const image=join(base,'carry.v5'), policy=join(base,'policy.json'), pin=json(join(base,'pin.json'));
   for(const k of Object.keys(queries)) assert.equal(sha(resolve('cards',k,'SKILL.md')),pin.sources[k],'Card drift: '+k);
   assert.equal(sha(image),pin.sha256.replace(/^sha256:/,''));
-  const cfg=join(receive,'knolo-mcp.json'), audit=join(receive,'audit');
-  mkdirSync(audit);
+  const cfg=join(receive,'knolo-mcp.json'), auditDir=join(receive,'audit');
+  mkdirSync(auditDir);
   const command=(...args)=>run(receive,cli,...args);
   const info=JSON.parse(command('verify',image));
   assert.equal(info.verified,true);
   assert.equal(info.stateRoot,pin.stateRoot);
   if(!input) console.log('Verified image',pin);
   const citations={};
-  command('mount','add','sha256:'+sha(image),'--path',image,'--policy',policy,'--config',cfg,'--id','skills','--agent','receiver','--audit-dir',audit);
+  command('mount','add','sha256:'+sha(image),'--path',image,'--policy',policy,'--config',cfg,'--id','skills','--agent','receiver','--audit-dir',auditDir);
   await search(cfg,(key,id)=>{
     const fresh=join(receive,key+'.json'), saved=join(base,key+'.receipt.json');
     command('receipt','export',id,'--config',cfg,'--redact','--out',fresh);
